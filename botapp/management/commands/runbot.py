@@ -1,45 +1,35 @@
-# /home/user/Work/BotOneCommunity/tgmoderator/botapp/management/commands/runbot.py
-import os
-import django
 from django.core.management.base import BaseCommand
-from telegram.ext import ApplicationBuilder, CommandHandler, CallbackQueryHandler
-from botapp.handlers import chat_member, messages
-from dotenv import load_dotenv
+from django.conf import settings
+import asyncio
+from telegram import __version__ as tg_version
+from telegram.ext import ApplicationBuilder, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ChatMemberHandler
 
-# Ініціалізація Django
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'tgmoderator.settings')
-django.setup()
-
-load_dotenv()
-
-BOT_TOKEN = os.getenv("TG_BOT_TOKEN")
+from botapp.handlers.commands import start
+from botapp.handlers.callbacks import approval_callback
+from botapp.handlers.messages import echo
+from botapp.handlers.chat_member import chat_member_update
 
 
 class Command(BaseCommand):
-    help = "Запускає Telegram-бота"
+    help = "Run Telegram bot (long-running)."
 
     def handle(self, *args, **options):
-        if not BOT_TOKEN:
-            self.stdout.write(
-                self.style.ERROR("Не знайдено TG_BOT_TOKEN в .env файлі")
-            )
+        token = getattr(settings, "BOT_TOKEN", None)
+        if not token:
+            self.stderr.write("BOT_TOKEN is not set in settings.")
             return
 
-        app = ApplicationBuilder().token(BOT_TOKEN).build()
+        app = ApplicationBuilder().token(token).build()
 
-        # Додаємо обробники команд
-        app.add_handler(CommandHandler("start", chat_member.start))
+        # Handlers
+        app.add_handler(CallbackQueryHandler(approval_callback, pattern=r'^(approve|reject):'))
+        app.add_handler(CommandHandler("start", start))
+        app.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), echo))
+        app.add_handler(ChatMemberHandler(chat_member_update, chat_member_types=ChatMemberHandler.CHAT_MEMBER))
 
-        # Додаємо обробник callback кнопок
-        app.add_handler(CallbackQueryHandler(messages.handle_approval))
+        self.stdout.write(f"Starting bot with python-telegram-bot {tg_version}")
 
-        self.stdout.write(self.style.SUCCESS("Бот запущено..."))
-        self.stdout.write("Натисніть Ctrl+C для зупинки")
+        # **Просто викликаємо run_polling без asyncio.run()**
+        # Воно саме обробляє event loop
+        app.run_polling()
 
-        try:
-            app.run_polling()
-        except KeyboardInterrupt:
-            self.stdout.write(self.style.SUCCESS("Бот зупинено"))
-
-    async def debug_callback(update, context):
-        print("🔥 CALLBACK UPDATE:", update.to_dict())
