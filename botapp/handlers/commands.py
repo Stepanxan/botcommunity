@@ -438,8 +438,8 @@ class CommandHandler:
                 await ModerationService.log_action(
                     action=action,
                     user_id=target_user.user_id,
-                    username=getattr(target_user, 'username', None),
-                    first_name=getattr(target_user, 'first_name', None),
+                    username=target_user.username,
+                    first_name=target_user.first_name,
                     chat_id=chat.id,
                     chat_title=chat.title,
                     admin_user_id=admin_user.id,

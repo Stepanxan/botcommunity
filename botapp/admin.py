@@ -1,116 +1,60 @@
-# /home/user/Work/BotOneCommunity/tgmoderator/botapp/admin.py
 from django.contrib import admin
-from django.utils.html import format_html
-from django.urls import reverse
-from django.utils.safestring import mark_safe
-from .models import BotConfig, BlacklistWord, ModerationLog, ChatMember
+from .models import BotConfig, ChatMember, ModerationLog, BlacklistWord
 
 
 @admin.register(BotConfig)
 class BotConfigAdmin(admin.ModelAdmin):
-    list_display = (
-        'name',
-        'is_active_display',
-        'welcome_enabled',
-        'require_approval',
-        'admin_chat_display',
-        'user_chat_display',
-        'updated_at'
-    )
-    list_filter = ('is_active', 'welcome_enabled', 'require_approval', 'created_at')
-    search_fields = ('name',)
-    readonly_fields = ('created_at', 'updated_at')
+    list_display = ['name', 'is_active', 'admin_chat_id', 'user_chat_id', 'created_at']
+    list_filter = ['is_active', 'welcome_enabled', 'require_approval']
+    search_fields = ['name']
 
     fieldsets = (
-        ('Основні налаштування', {
+        ('Загальні налаштування', {
             'fields': ('name', 'is_active')
         }),
-        ('Налаштування привітання', {
-            'fields': (
-                'welcome_enabled',
-                'greeting_template',
-                'rules',
-                'instruction',
-                'delete_welcome_after_minutes',
-                'pin_welcome_message'
-            ),
-            'classes': ['collapse']
+        ('Налаштування чатів', {
+            'fields': ('admin_chat_id', 'user_chat_id')
         }),
-        ('Налаштування модерації', {
-            'fields': (
-                'require_approval',
-                'restrict_new_members',
-                'restriction_time_minutes'
-            ),
-            'classes': ['collapse']
+        ('Шаблон привітання', {
+            'fields': ('welcome_enabled', 'greeting_template', 'rules', 'instruction')
         }),
-        ('Чати', {
-            'fields': ('admin_chat_id', 'user_chat_id'),
-            'classes': ['collapse']
+        ('Модерація', {
+            'fields': ('require_approval', 'restrict_new_members', 'restriction_time_minutes')
         }),
-        ('Метадані', {
-            'fields': ('created_at', 'updated_at'),
-            'classes': ['collapse']
-        }),
+        ('Додаткові налаштування', {
+            'fields': ('delete_welcome_after_minutes', 'pin_welcome_message')
+        })
     )
-
-    def is_active_display(self, obj):
-        if obj.is_active:
-            return format_html(
-                '<span style="color: green; font-weight: bold;">🟢 Активна</span>'
-            )
-        return format_html(
-            '<span style="color: red;">🔴 Неактивна</span>'
-        )
-
-    is_active_display.short_description = 'Статус'
-
-    def user_chat_display(self, obj):
-        if obj.user_chat_id:
-            return format_html(
-                '<code>{}</code>',
-                obj.user_chat_id
-            )
-        return '❌ Не встановлено'
-
-    user_chat_display.short_description = 'Користувацький чат'
-
-    def admin_chat_display(self, obj):
-        if obj.admin_chat_id:
-            return format_html('<code>{}</code>', obj.admin_chat_id)
-        return '❌ Не встановлено'
-
-    admin_chat_display.short_description = 'Адмін чат'
-
-@admin.register(BlacklistWord)
-class BlacklistWordAdmin(admin.ModelAdmin):
-    list_display = ('word', 'created_at')
-    search_fields = ('word',)
-    readonly_fields = ('created_at',)
 
 
 @admin.register(ChatMember)
 class ChatMemberAdmin(admin.ModelAdmin):
-    list_display = ('username', 'chat_id', 'is_admin_display', 'joined_at')
-    search_fields = ('username',)
-    list_filter = ('status', 'joined_at')  # замість is_admin
-    readonly_fields = ('joined_at',)
+    list_display = ['user_id', 'display_name', 'status', 'is_approved', 'is_banned', 'joined_at']
+    list_filter = ['status', 'is_approved', 'is_banned', 'is_restricted', 'chat_id']
+    search_fields = ['username', 'first_name', 'last_name', 'user_id']
+    readonly_fields = ['user_id', 'joined_at', 'last_activity']
 
-    def is_admin_display(self, obj):
-        # Вважаємо адміністратором, якщо статус creator або administrator
-        return obj.status in ['creator', 'administrator']
-    is_admin_display.boolean = True
-    is_admin_display.short_description = 'Адмін'
+    def display_name(self, obj):
+        return obj.display_name
 
+    display_name.short_description = 'Ім\'я користувача'
 
 
 @admin.register(ModerationLog)
 class ModerationLogAdmin(admin.ModelAdmin):
-    list_display = ('chat_member_display', 'action', 'reason', 'created_at')
-    search_fields = ('username', 'reason')
-    list_filter = ('action', 'created_at')
-    readonly_fields = ('created_at',)
+    list_display = ['user_id', 'user_display_name', 'action', 'admin_username', 'chat_id', 'created_at']
+    list_filter = ['action', 'chat_id', 'created_at']
+    search_fields = ['username', 'first_name', 'admin_username', 'user_id']
+    readonly_fields = ['created_at']
+    date_hierarchy = 'created_at'
 
-    def chat_member_display(self, obj):
-        return obj.username or f"ID:{obj.user_id}"
-    chat_member_display.short_description = 'Учасник'
+    def has_add_permission(self, request):
+        return False  # Заборонити ручне додавання логів
+
+
+@admin.register(BlacklistWord)
+class BlacklistWordAdmin(admin.ModelAdmin):
+    list_display = ['word', 'active', 'case_sensitive', 'is_regex', 'created_at']
+    list_filter = ['active', 'case_sensitive', 'is_regex']
+    search_fields = ['word']
+    readonly_fields = ['created_at']
