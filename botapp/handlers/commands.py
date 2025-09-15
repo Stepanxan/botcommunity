@@ -10,16 +10,14 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     tg_user = update.effective_user
     logger.info(f"Start command from user: {tg_user.id} @{tg_user.username}")
 
-    # створюємо/отримуємо користувача в БД
     user_obj, created = await get_or_create_user_from_telegram(tg_user)
 
-    # відповідаємо користувачу
     await update.effective_message.reply_text(
         f"Привіт, {tg_user.first_name}! Дякуємо, твій запит на приєднання надіслано адміністратору."
     )
 
-    # надсилаємо кнопки адміну в групі
-    admin_chat_id = get_admin_chat_id()  # це id групи, де є адміністратор
+
+    admin_chat_id = get_admin_chat_id()
     logger.info(f"Sending approve/reject to admin chat: {admin_chat_id}")
 
     keyboard = [[
